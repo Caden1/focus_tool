@@ -1,0 +1,188 @@
+~H"""
+<div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center px-4 py-8">
+  <div class="w-full max-w-3xl space-y-6">
+    <!-- Header -->
+    <header class="flex items-baseline justify-between">
+      <h1 class="text-2xl font-semibold">
+        One-Thing Focus
+      </h1>
+      <p class="text-sm text-slate-400">
+        Today: keep it to <span class="font-semibold"><%= @max_tasks %></span> tasks max.
+      </p>
+    </header>
+
+    <!-- Brain Dump -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-medium text-slate-200 uppercase tracking-wide">
+          Brain Dump
+        </h2>
+        <span class="text-xs text-slate-500">
+          Put everything here, then pick your top 3.
+        </span>
+      </div>
+
+      <.form
+        for={%{}}
+        phx-change="update_brain_dump"
+        class="mt-2"
+      >
+        <textarea
+          name="brain_dump"
+          rows="5"
+          class="w-full rounded-lg bg-slate-950 border border-slate-800 text-sm p-3 outline-none"
+          placeholder="Write down everything on your mind for today..."
+        ><%= @brain_dump %></textarea>
+      </.form>
+    </section>
+
+    <!-- Today Tasks -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-medium text-slate-200 uppercase tracking-wide">
+          Today (max <%= @max_tasks %> tasks)
+        </h2>
+
+        <button
+          type="button"
+          phx-click="add_task"
+          class="text-xs px-2 py-1 border border-slate-700 rounded-lg hover:bg-slate-800 disabled:opacity-40"
+          disabled={length(@tasks) >= @max_tasks}
+        >
+          + Add task
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <%= for task <- @tasks do %>
+          <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
+            <button
+              type="button"
+              phx-click="toggle_done"
+              phx-value-id={task.id}
+              class={[
+                "w-4 h-4 rounded border flex items-center justify-center text-xs",
+                if(task.done, do: "bg-emerald-500 border-emerald-400", else: "border-slate-600")
+              ]}
+            >
+              <%= if task.done, do: "✓", else: "" %>
+            </button>
+
+            <.form
+              for={%{}}
+              phx-change="update_task"
+              class="flex-1"
+            >
+              <input type="hidden" name="id" value={task.id} />
+              <input
+                type="text"
+                name="title"
+                value={task.title}
+                placeholder="Describe your task..."
+                class={[
+                  "w-full bg-transparent text-sm outline-none",
+                  if(task.done, do: "line-through text-slate-500", else: "")
+                ]}
+              />
+            </.form>
+
+            <button
+              type="button"
+              phx-click="focus_task"
+              phx-value-id={task.id}
+              class="text-xs px-2 py-1 border border-slate-700 rounded-lg hover:bg-slate-800"
+            >
+              Focus
+            </button>
+          </div>
+        <% end %>
+
+        <%= if @tasks == [] do %>
+          <p class="text-xs text-slate-500">
+            Start by adding one important task for today.
+          </p>
+        <% end %>
+      </div>
+    </section>
+
+    <!-- One-Thing Mode -->
+    <%= if @focus_task_id do %>
+      <% focus_task = Enum.find(@tasks, &(&1.id == @focus_task_id)) %>
+
+      <section class="bg-slate-900 border border-emerald-500/60 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-medium text-emerald-400 uppercase tracking-wide">
+            One-Thing Mode
+          </h2>
+
+          <button
+            type="button"
+            phx-click="exit_focus"
+            class="text-xs px-2 py-1 border border-slate-700 rounded-lg hover:bg-slate-800"
+          >
+            Exit
+          </button>
+        </div>
+
+        <p class="text-lg font-semibold">
+          <%= focus_task && focus_task.title || "Unnamed task" %>
+        </p>
+
+        <!-- Timer controls -->
+        <div class="flex flex-wrap items-center gap-3 mt-2">
+          <!-- Minutes input -->
+          <.form for={%{}} phx-change="set_timer" class="flex items-center gap-2">
+            <label class="text-xs text-slate-400">
+              Minutes
+            </label>
+            <input
+              type="number"
+              name="minutes"
+              value={@timer_minutes}
+              min="1"
+              class="w-16 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-sm outline-none"
+            />
+          </.form>
+
+          <!-- Start / Stop buttons -->
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              phx-click="start_timer"
+              class="text-xs px-3 py-1 rounded-lg bg-emerald-500/90 hover:bg-emerald-400 text-slate-950"
+            >
+              Start
+            </button>
+
+            <button
+              type="button"
+              phx-click="stop_timer"
+              class="text-xs px-3 py-1 rounded-lg border border-slate-700 hover:bg-slate-800"
+            >
+              Stop
+            </button>
+          </div>
+
+          <!-- Time + status display -->
+          <div class="flex items-center gap-3">
+            <span class="text-sm text-slate-300 font-mono">
+              <%= FocusToolWeb.FocusLive.format_time(@remaining_seconds) %>
+            </span>
+
+            <span class="text-xs text-slate-400">
+              Status:
+              <%= if @timer_running, do: "Running", else: "Stopped" %>
+            </span>
+          </div>
+        </div>
+
+        <%= if @timer_done do %>
+          <p class="text-xs text-emerald-400 mt-2">
+            Time's up. Nice work!
+          </p>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</div>
+"""
