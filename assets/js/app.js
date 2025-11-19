@@ -16,20 +16,24 @@ const Hooks = {
 
   LocalState: {
     mounted() {
-      const key = this.el.dataset.key || "one_thing_state"
+      const key = this.el.dataset.key || "one_thing_state_v3"
 
-      // Load from localStorage on mount
+      // Load saved state once on mount
+      let data = null
       try {
         const raw = window.localStorage.getItem(key)
         if (raw) {
-          const data = JSON.parse(raw)
-          this.pushEvent("local_state_loaded", data)
+          data = JSON.parse(raw)
         }
-      } catch (_e) {
-        console.warn("Failed to load local state")
+      } catch (e) {
+        console.warn("Failed to parse saved state", e)
       }
 
-      // Listen for save events from LiveView
+      if (data && typeof data === "object") {
+        this.pushEvent("local_state_loaded", data)
+      }
+
+      // Listen for server "save_state" and persist to localStorage
       this.handleEvent("save_state", (state) => {
         try {
           window.localStorage.setItem(key, JSON.stringify(state))

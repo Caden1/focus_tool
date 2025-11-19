@@ -1,19 +1,30 @@
-~H"""
 <div
   id="one-thing-root"
   phx-hook="LocalState"
-  data-key="one_thing_state"
+  data-key="one_thing_state_v3"
   class="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center px-4 py-8"
 >
+
   <div class="w-full max-w-3xl space-y-6">
     <!-- Header -->
-    <header class="flex items-baseline justify-between">
-      <h1 class="text-2xl font-semibold">
+    <header class="flex items-center justify-between gap-4">
+    <h1 class="text-2xl font-semibold">
         One-Thing Focus
-      </h1>
-      <p class="text-sm text-slate-400">
+    </h1>
+
+    <div class="flex items-center gap-3 text-sm text-slate-400">
+        <p>
         Today: keep it to <span class="font-semibold"><%= @max_tasks %></span> tasks max.
-      </p>
+        </p>
+
+        <button
+        type="button"
+        phx-click="clear_day"
+        class="text-xs px-2 py-1 border border-slate-700 rounded-lg hover:bg-slate-800"
+        >
+        Start fresh
+        </button>
+    </div>
     </header>
 
     <!-- Brain Dump -->
@@ -31,14 +42,15 @@
         for={%{}}
         phx-change="update_brain_dump"
         class="mt-2"
-      >
+        >
         <textarea
-          name="brain_dump"
-          rows="5"
-          class="w-full rounded-lg bg-slate-950 border border-slate-800 text-sm p-3 outline-none"
-          placeholder="Write down everything on your mind for today..."
+            name="brain_dump"
+            rows="5"
+            phx-debounce="300"
+            class="w-full rounded-lg bg-slate-950 border border-slate-800 text-sm p-3 outline-none"
+            placeholder="Write down everything on your mind for today..."
         ><%= @brain_dump %></textarea>
-      </.form>
+    </.form>
     </section>
 
     <!-- Today Tasks -->
@@ -60,46 +72,42 @@
 
       <div class="space-y-2">
         <%= for task <- @tasks do %>
-          <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
+            <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
             <button
-              type="button"
-              phx-click="toggle_done"
-              phx-value-id={task.id}
-              class={[
+                type="button"
+                phx-click="toggle_done"
+                phx-value-id={task.id}
+                class={[
                 "w-4 h-4 rounded border flex items-center justify-center text-xs",
                 if(task.done, do: "bg-emerald-500 border-emerald-400", else: "border-slate-600")
-              ]}
+                ]}
             >
-              <%= if task.done, do: "✓", else: "" %>
+                <%= if task.done, do: "✓", else: "" %>
             </button>
 
-            <.form
-              for={%{}}
-              phx-change="update_task"
-              class="flex-1"
-            >
-              <input type="hidden" name="id" value={task.id} />
-              <input
+            <input
                 type="text"
                 name="title"
                 value={task.title}
                 placeholder="Describe your task..."
+                phx-input="update_task"
+                phx-debounce="300"
+                phx-value-id={task.id}
                 class={[
-                  "w-full bg-transparent text-sm outline-none",
-                  if(task.done, do: "line-through text-slate-500", else: "")
+                "w-full bg-transparent text-sm outline-none",
+                if(task.done, do: "line-through text-slate-500", else: "")
                 ]}
-              />
-            </.form>
+            />
 
             <button
-              type="button"
-              phx-click="focus_task"
-              phx-value-id={task.id}
-              class="text-xs px-2 py-1 border border-slate-700 rounded-lg hover:bg-slate-800"
+                type="button"
+                phx-click="focus_task"
+                phx-value-id={task.id}
+                class="text-xs px-2 py-1 border border-slate-700 rounded-lg hover:bg-slate-800"
             >
-              Focus
+                Focus
             </button>
-          </div>
+            </div>
         <% end %>
 
         <%= if @tasks == [] do %>
@@ -190,4 +198,3 @@
     <% end %>
   </div>
 </div>
-"""
