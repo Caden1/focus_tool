@@ -2,21 +2,6 @@
 // to get started and then uncomment the line below.
 // import "./user_socket.js"
 
-// You can include dependencies in two ways.
-//
-// The simplest option is to put them in assets/vendor and
-// import them using relative paths:
-//
-//     import "../vendor/some-package.js"
-//
-// Alternatively, you can `npm install some-package --prefix assets` and import
-// them using a path starting with the package name:
-//
-//     import "some-package"
-//
-// If you have dependencies that try to import CSS, esbuild will generate a separate `app.css` file.
-// To load it, simply add a second `<link>` to your `root.html.heex` file.
-
 // Include phoenix_html to handle method=PUT/DELETE in forms and buttons.
 import "phoenix_html"
 // Establish Phoenix Socket and LiveView configuration.
@@ -25,11 +10,45 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/focus_tool"
 import topbar from "../vendor/topbar"
 
-const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+// ---- Hooks ----
+const Hooks = {
+  ...colocatedHooks,
+
+  LocalState: {
+    mounted() {
+      const key = this.el.dataset.key || "one_thing_state"
+
+      // Load from localStorage on mount
+      try {
+        const raw = window.localStorage.getItem(key)
+        if (raw) {
+          const data = JSON.parse(raw)
+          this.pushEvent("local_state_loaded", data)
+        }
+      } catch (_e) {
+        console.warn("Failed to load local state")
+      }
+
+      // Listen for save events from LiveView
+      this.handleEvent("save_state", (state) => {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(state))
+        } catch (e) {
+          console.warn("Failed to save local state", e)
+        }
+      })
+    }
+  }
+}
+
+const csrfToken = document
+  .querySelector("meta[name='csrf-token']")
+  .getAttribute("content")
+
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks},
+  hooks: Hooks,
 })
 
 // Show progress bar on live navigation and form submits
@@ -64,13 +83,13 @@ if (process.env.NODE_ENV === "development") {
     //   * click with "d" key pressed to open at function component definition location
     let keyDown
     window.addEventListener("keydown", e => keyDown = e.key)
-    window.addEventListener("keyup", e => keyDown = null)
+    window.addEventListener("keyup", _e => keyDown = null)
     window.addEventListener("click", e => {
-      if(keyDown === "c"){
+      if (keyDown === "c") {
         e.preventDefault()
         e.stopImmediatePropagation()
         reloader.openEditorAtCaller(e.target)
-      } else if(keyDown === "d"){
+      } else if (keyDown === "d") {
         e.preventDefault()
         e.stopImmediatePropagation()
         reloader.openEditorAtDef(e.target)
@@ -80,4 +99,3 @@ if (process.env.NODE_ENV === "development") {
     window.liveReloader = reloader
   })
 }
-

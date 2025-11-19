@@ -25,7 +25,12 @@ defmodule FocusToolWeb.FocusLive do
 
   # Brain dump changes
   def handle_event("update_brain_dump", %{"brain_dump" => text}, socket) do
-    {:noreply, assign(socket, :brain_dump, text)}
+    socket =
+      socket
+      |> assign(:brain_dump, text)
+      |> push_state()
+
+    {:noreply, socket}
   end
 
   # Task title changes
@@ -37,7 +42,12 @@ defmodule FocusToolWeb.FocusLive do
         if t.id == id, do: %{t | title: title}, else: t
       end)
 
-    {:noreply, assign(socket, :tasks, tasks)}
+    socket =
+      socket
+      |> assign(:tasks, tasks)
+      |> push_state()
+
+    {:noreply, socket}
   end
 
   # Toggle done
@@ -49,26 +59,36 @@ defmodule FocusToolWeb.FocusLive do
         if t.id == id, do: %{t | done: !t.done}, else: t
       end)
 
-    {:noreply, assign(socket, :tasks, tasks)}
+    socket =
+      socket
+      |> assign(:tasks, tasks)
+      |> push_state()
+
+    {:noreply, socket}
   end
 
   # Add new task (up to max)
   def handle_event("add_task", _params, socket) do
     tasks = socket.assigns.tasks
 
-    if length(tasks) >= socket.assigns.max_tasks do
-      {:noreply, socket}
-    else
-      new_id =
-        tasks
-        |> Enum.map(& &1.id)
-        |> Enum.max(fn -> 0 end)
-        |> Kernel.+(1)
+    socket =
+      if length(tasks) >= socket.assigns.max_tasks do
+        socket
+      else
+        new_id =
+          tasks
+          |> Enum.map(& &1.id)
+          |> Enum.max(fn -> 0 end)
+          |> Kernel.+(1)
 
-      new_task = %{id: new_id, title: "", done: false}
+        new_task = %{id: new_id, title: "", done: false}
 
-      {:noreply, assign(socket, :tasks, tasks ++ [new_task])}
-    end
+        socket
+        |> assign(:tasks, tasks ++ [new_task])
+        |> push_state()
+      end
+
+    {:noreply, socket}
   end
 
   # Enter one-thing mode
@@ -103,11 +123,11 @@ defmodule FocusToolWeb.FocusLive do
         s -> max(String.to_integer(s), 1)
       end
 
-    # If not running, also reset remaining_seconds so the display updates
     socket =
       socket
       |> assign(:timer_minutes, minutes)
       |> maybe_reset_remaining_seconds()
+      |> push_state()
 
     {:noreply, socket}
   end
@@ -127,7 +147,6 @@ defmodule FocusToolWeb.FocusLive do
        socket
        |> assign(:timer_running, true)
        |> assign(:remaining_seconds, remaining)
-       # <-- reset when starting
        |> assign(:timer_done, false)}
     else
       {:noreply, socket}
@@ -140,6 +159,31 @@ defmodule FocusToolWeb.FocusLive do
      socket
      |> assign(:timer_running, false)
      |> assign(:timer_done, false)}
+  end
+
+  # Called from JS hook when it loads localStorage
+  def handle_event("local_state_loaded", data, socket) do
+    tasks =
+      (data["tasks"] || data[:tasks] || [])
+      |> Enum.map(fn t ->
+        %{
+          id: t["id"] || t[:id],
+          title: t["title"] || t[:title] || "",
+          done: t["done"] || t[:done] || false
+        }
+      end)
+
+    brain_dump = data["brain_dump"] || data[:brain_dump] || ""
+    timer_minutes = data["timer_minutes"] || data[:timer_minutes] || socket.assigns.timer_minutes
+
+    socket =
+      socket
+      |> assign(:brain_dump, brain_dump)
+      |> assign(:tasks, if(tasks == [], do: socket.assigns.tasks, else: tasks))
+      |> assign(:timer_minutes, timer_minutes)
+      |> maybe_reset_remaining_seconds()
+
+    {:noreply, socket}
   end
 
   ## Tick handler
@@ -170,6 +214,21 @@ defmodule FocusToolWeb.FocusLive do
 
   defp maybe_reset_remaining_seconds(socket) do
     assign(socket, :remaining_seconds, socket.assigns.timer_minutes * 60)
+  end
+
+  defp serialize_state(assigns) do
+    %{
+      brain_dump: assigns.brain_dump,
+      timer_minutes: assigns.timer_minutes,
+      tasks:
+        Enum.map(assigns.tasks, fn t ->
+          %{id: t.id, title: t.title, done: t.done}
+        end)
+    }
+  end
+
+  defp push_state(socket) do
+    push_event(socket, "save_state", serialize_state(socket.assigns))
   end
 
   # Public helper used by the template
