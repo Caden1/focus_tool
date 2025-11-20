@@ -16,7 +16,7 @@ const Hooks = {
 
   LocalState: {
     mounted() {
-      const key = this.el.dataset.key || "one_thing_state_v3"
+      const key = this.el.dataset.key || "one_thing_state"
 
       // Load saved state once on mount
       let data = null

@@ -35,9 +35,12 @@ defmodule FocusToolWeb.FocusLive do
     {:noreply, socket}
   end
 
-  # Task title changes
+  # Task title changes (from per-task form phx-change)
   @impl true
-  def handle_event("update_task", %{"id" => id_str, "title" => title}, socket) do
+  def handle_event("update_task", params, socket) do
+    id_str = params["_id"] || params["id"]
+    title = params["title"] || ""
+
     id = String.to_integer(id_str)
 
     tasks =
@@ -52,6 +55,10 @@ defmodule FocusToolWeb.FocusLive do
 
     {:noreply, socket}
   end
+
+  # Prevent Enter from reloading page (form submit)
+  @impl true
+  def handle_event("noop", _params, socket), do: {:noreply, socket}
 
   # Toggle done
   @impl true
@@ -120,6 +127,7 @@ defmodule FocusToolWeb.FocusLive do
      |> assign(:timer_done, false)}
   end
 
+  # Start fresh
   @impl true
   def handle_event("clear_day", _params, socket) do
     socket =
@@ -189,7 +197,6 @@ defmodule FocusToolWeb.FocusLive do
   # Called once when JS hook loads state from localStorage
   @impl true
   def handle_event("local_state_loaded", data, socket) do
-    # Read values from either string or atom keys
     brain_dump = Map.get(data, "brain_dump") || Map.get(data, :brain_dump)
     timer_minutes = Map.get(data, "timer_minutes") || Map.get(data, :timer_minutes)
 
@@ -274,7 +281,6 @@ defmodule FocusToolWeb.FocusLive do
     push_event(socket, "save_state", state)
   end
 
-  # Public helper used by the template
   def format_time(seconds) when is_integer(seconds) and seconds > 0 do
     minutes = div(seconds, 60)
     secs = rem(seconds, 60)
